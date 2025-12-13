@@ -9,6 +9,7 @@
 code_clone(){
 	echo " Cloning the Django app..."
 	git clone https://github.com/LondheShubham153/django-notes-app
+	cd "django-notes-app" 
 }
 
 install_req(){
@@ -25,8 +26,17 @@ req_restart(){
 }
 
 deploy(){
-	docker build -t notes-app .
-	docker run -d -p 8000:8000 notes-app:latest
+    echo "🚀 Building and Deploying..."
+    docker build -t notes-app .
+
+    # Cleaning up old containers
+    docker stop notes-app-container 2>/dev/null || true
+    docker rm notes-app-container 2>/dev/null || true
+
+    # Run with the specific command to start the server
+    docker run -d -p 8000:8000 --name notes-app-container notes-app:latest python manage.py runserver 0.0.0.0:8000
+
+    echo "✅ Deployment Successful!"
 }
 
 if ! code_clone;
@@ -43,5 +53,4 @@ if ! req_restart; then
 	echo "System Main GadBad"
 	exit 1
 fi
-
 deploy
