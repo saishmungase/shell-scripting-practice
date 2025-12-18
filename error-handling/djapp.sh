@@ -1,56 +1,75 @@
 #!/bin/bash
 
+# Deploy a Django app and handle errors
 
-# Building Django App By Error Handling
-
-
-
-
-code_clone(){
-	echo " Cloning the Django app..."
-	git clone https://github.com/LondheShubham153/django-notes-app
-	cd "django-notes-app" 
+# Function to clone the Django app code
+code_clone() {
+    echo "Cloning the Django app..."
+    if [ -d "django-notes-app" ]; then
+        echo "The code directory already exists. Skipping clone."
+    else
+        git clone https://github.com/LondheShubham153/django-notes-app.git || {
+            echo "Failed to clone the code."
+            return 1
+        }
+    fi
 }
 
-install_req(){
-	echo " Installing Requiremens ...."
-	sudo apt-get update
-	sudo apt-get install docker.io nginx -y
+# Function to install required dependencies
+install_requirements() {
+    echo "Installing dependencies..."
+    sudo apt-get update && sudo apt-get install -y docker.io nginx docker-compose || {
+        echo "Failed to install dependencies."
+        return 1
+    }
 }
 
-req_restart(){
-	sudo chown $USER /var/run/docker.sock
-	sudo systemctl enable docker
-	sudo systemctl enable docker
-	sudo systemctl restart docker
+# Function to perform required restarts
+required_restarts() {
+    echo "Performing required restarts..."
+    sudo chown "$USER" /var/run/docker.sock || {
+        echo "Failed to change ownership of docker.sock."
+        return 1
+    }
+
+    # Uncomment the following lines if needed:
+    # sudo systemctl enable docker
+    # sudo systemctl enable nginx
+    # sudo systemctl restart docker
 }
 
-deploy(){
-    echo "🚀 Building and Deploying..."
-    docker build -t notes-app .
-
-    # Cleaning up old containers
-    docker stop notes-app-container 2>/dev/null || true
-    docker rm notes-app-container 2>/dev/null || true
-
-    # Run with the specific command to start the server
-    docker run -d -p 8000:8000 --name notes-app-container notes-app:latest python manage.py runserver 0.0.0.0:8000
-
-    echo "✅ Deployment Successful!"
+# Function to deploy the Django app
+deploy() {
+    echo "Building and deploying the Django app..."
+    docker build -t notes-app . && docker-compose up -d || {
+        echo "Failed to build and deploy the app."
+        return 1
+    }
 }
 
-if ! code_clone;
-then echo " Already exist skiiping closnig step"
-	cd django-notes-app
+# Main deployment script
+echo "********** DEPLOYMENT STARTED *********"
+
+# Clone the code
+if ! code_clone; then
+    cd django-notes-app || exit 1
 fi
 
-if ! install_req;
-then echo "Installation Failed !"
-	exit 1
-fi;
-
-if ! req_restart; then 
-	echo "System Main GadBad"
-	exit 1
+# Install dependencies
+if ! install_requirements; then
+    exit 1
 fi
-deploy
+
+# Perform required restarts
+if ! required_restarts; then
+    exit 1
+fi
+
+# Deploy the app
+if ! deploy; then
+    echo "Deployment failed. Mailing the admin..."
+    # Add your sendmail or notification logic here
+    exit 1
+fi
+
+echo "********** DEPLOYMENT DONE *********"
